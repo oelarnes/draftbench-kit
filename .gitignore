@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pdm-python
+.pdm-build/
+dist/
+sheets/
+pdm.toml
+.python-version
+my-fit.json

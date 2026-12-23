@@ -1,0 +1,11 @@
+# Save your list as examples/my-list.csv, with a name column and a grade column.
+name = "My tier list"
+
+[[chip]]
+kind = "tier"
+source = "my-list.csv"
+dial = 5
+
+[[chip]]
+kind = "colors"
+dial = 3

@@ -1,0 +1,5 @@
+name = "DEq"
+
+[[chip]]
+kind = "deq"
+dial = 5

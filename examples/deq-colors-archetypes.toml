@@ -1,0 +1,14 @@
+# Card quality first, then a pull toward the pool's colors and archetypes.
+name = "DEq, colors and archetypes"
+
+[[chip]]
+kind = "deq"
+dial = 4
+
+[[chip]]
+kind = "colors"
+dial = 2
+
+[[chip]]
+kind = "arch"
+dial = 1
