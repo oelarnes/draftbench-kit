@@ -4,9 +4,6 @@ Build a Magic draft model from a few chips and test it on 17lands' public draft 
 [Draft Bench](https://magic-flea.com/draftbench/) does. The code here is the whole model: what each chip reads, how it
 is fitted, and how a model is scored.
 
-> **Status:** early. The card sheets for the model builder's sets aren't published yet, so `draftbench data` can't
-> download them. Until then you can read the code and run the tests.
-
 ## Quickstart
 
 You need Python 3.13 and [PDM](https://pdm-project.org).
