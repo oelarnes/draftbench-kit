@@ -23,7 +23,7 @@ RECORD = ["event_match_wins", "event_match_losses"]
 
 @dataclass
 class Rows:
-    df: pl.DataFrame  # one row per draft: draft_id, draft_time, slot, SKILL, RECORD
+    df: pl.DataFrame  # one row per draft: draft_id, draft_time, slot, rank, SKILL, RECORD
     cards: list[str]
     pool: np.ndarray  # drafts × cards: copies in the pool before the pick
     pack: np.ndarray  # drafts × options: the distinct cards in the pack, as positions in `cards`, −1 padded
@@ -93,7 +93,7 @@ def load(set_code: str, path: Path | None = None, seed: str = SEED) -> DraftData
     df = (
         lf.join(want.lazy(), on="draft_id")
         .filter(pl.col("slot") == pl.col("want"))
-        .select("draft_id", "draft_time", "slot", *SKILL, *RECORD, "pick", *pool_cols, *pack_cols)
+        .select("draft_id", "draft_time", "slot", "rank", *SKILL, *RECORD, "pick", *pool_cols, *pack_cols)
         .collect()
         .filter(pl.sum_horizontal(RECORD) > 0)
         .sort("draft_id")

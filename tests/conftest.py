@@ -53,6 +53,7 @@ def data(tmp_path_factory) -> rows.DraftData:
         who = {
             "draft_id": f"d{d}",
             "draft_time": f"2026-01-{1 + d % 20:02d} 12:00:00",
+            "rank": str(rng.choice(["gold", "mythic"])),
             "user_n_games_bucket": int(rng.choice([10, 50, 100])),
             "user_game_win_rate_bucket": float(rng.choice([0.5, 0.54, 0.58, 0.62])),
             "event_match_wins": wins,

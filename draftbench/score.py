@@ -3,8 +3,9 @@
 import numpy as np
 from scipy.special import expit, logsumexp
 
-from draftbench.baseline import baseline, fit_records, pick_baseline, record_loglik
+from draftbench.baseline import baseline, fit_records, pick_baseline, record_loglik, skill_levels, skill_start
 from draftbench.model import Model
+from draftbench.protocol import Answers
 from draftbench.rows import Rows
 
 PAR_SCORE = 90
@@ -42,20 +43,34 @@ def pick_loglik(rows: Rows, logits: np.ndarray) -> np.ndarray:
     return rows.at_taken(z) - logsumexp(z, axis=1)
 
 
-def pick_score(rows: Rows, logits: np.ndarray) -> float:
-    """The share of the uncertainty in a uniform pick that the model removes, 0 to 100."""
-    basics = pick_baseline(rows)
-    share = 1 - pick_loglik(rows, logits + basics).mean() / pick_loglik(rows, basics).mean()
+def pick_share(rows: Rows, logits: np.ndarray) -> float:
+    """The share of the uncertainty in a uniform pick that the logits remove, 0 to 100."""
+    share = 1 - pick_loglik(rows, logits).mean() / pick_loglik(rows, pick_baseline(rows)).mean()
     return float(100 * np.clip(share, 0, 1))
 
 
-def score(model: Model, rows: Rows) -> dict:
-    base = baseline(rows)
-    g, board_par = gain(rows, base, model.shift(rows, base)), par(rows, base)
+def pick_score(rows: Rows, logits: np.ndarray) -> float:
+    return pick_share(rows, logits + pick_baseline(rows))
+
+
+def _scores(rows: Rows, base: np.ndarray, shift: np.ndarray, pick: float) -> dict:
+    g, board_par = gain(rows, base, shift), par(rows, base)
     return {
         "drafts": len(rows),
         "gain": 1000 * g,
         "par": 1000 * board_par,
         "result": PAR_SCORE * max(g, 0.0) / board_par,
-        "pick": pick_score(rows, model.pick_logits(rows)),
+        "pick": pick,
     }
+
+
+def score(model: Model, rows: Rows) -> dict:
+    base = baseline(rows)
+    return _scores(rows, base, model.shift(rows, base), pick_score(rows, model.pick_logits(rows)))
+
+
+def score_answers(answers: Answers, rows: Rows) -> dict:
+    """A pretrained model's scores. Its skill levels are fitted to the rows, as the baseline's are."""
+    start = skill_start(rows)
+    base, fitted = skill_levels(rows, start), skill_levels(rows, answers.logit(rows, start))
+    return _scores(rows, base, fitted - base, pick_share(rows, answers.pick))

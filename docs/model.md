@@ -66,8 +66,10 @@ changes 25% of picks, averaged over six quality chips. That is about what a seco
 
 ## The baseline
 
-The zero line is the drafter's skill: 17lands' win rate bucket with this event's own games taken out, shrunk toward the
-set's average. Basic lands cost a small fixed amount. A recipe's `skill` setting stretches or shrinks the differences
+The zero line is what the drafter's skill predicts. It starts from 17lands' win rate bucket with this event's own games
+taken out, shrunk toward the set's average. Then each rank, and each pair of games and win rate buckets, gets the
+adjustment that fits the scored drafts best, so knowing who is drafting gains nothing over it. Basic lands cost a small
+fixed amount. A recipe's `skill` setting stretches or shrinks the differences
 between drafters.
 
 ## Scores
