@@ -6,7 +6,7 @@ import pytest
 from scipy.special import expit
 
 from draftbench import protocol
-from draftbench.baseline import baseline, skill_levels, skill_start
+from draftbench.baseline import baseline, skill_start
 from draftbench.rows import RECORD
 from draftbench.score import score_answers
 
