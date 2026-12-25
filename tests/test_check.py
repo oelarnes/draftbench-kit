@@ -43,9 +43,9 @@ def rows(data, monkeypatch):
     return data.rows.where(np.arange(len(data.rows)) < 40)
 
 
-def test_good_image(image, rows, tmp_path):
+def test_good_image(image, rows, history, tmp_path):
     kept = tmp_path / "kept.jsonl"
-    check.check(image(), "TST", rows, kept)
+    check.check(image(), "TST", rows, history, kept)
     assert len(protocol.read_answers(kept, rows).pick) == 40
 
 
@@ -60,13 +60,13 @@ def test_good_image(image, rows, tmp_path):
         ({"after": "os.remove('/out/answers.jsonl'); os.symlink('/in/rows.jsonl', '/out/answers.jsonl')"}, "wrote no"),
     ],
 )
-def test_broken_rules(image, rows, bot, message):
+def test_broken_rules(image, rows, history, bot, message):
     with pytest.raises(ValueError, match=message):
-        check.check(image(**bot), "TST", rows)
+        check.check(image(**bot), "TST", rows, history)
 
 
-def test_time_limit(image, rows, monkeypatch):
+def test_time_limit(image, rows, history, monkeypatch):
     monkeypatch.setattr(check, "STARTUP_SECONDS", 3)
     with pytest.raises(ValueError, match="ran past"):
-        check.check(image(setup="import time; time.sleep(60)"), "TST", rows)
+        check.check(image(setup="import time; time.sleep(60)"), "TST", rows, history)
     assert "draftbench-" not in subprocess.run(["docker", "ps"], check=True, capture_output=True, text=True).stdout

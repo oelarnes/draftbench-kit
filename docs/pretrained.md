@@ -10,12 +10,17 @@ data you like. Entries aren't open yet, and the limits below may still change.
 ```json
 {"draft_id": "00000c00e1034a74a5abe36cebb1113b", "draft_time": "2026-11-16 01:09:20", "rank": "diamond",
  "user_n_games_bucket": 100, "user_game_win_rate_bucket": 0.48, "pack_number": 0, "pick_number": 5,
- "pool": {"Common Goal": 1, "Xenobotanist": 1}, "pack": {"Plains": 1, "Shuttle Ace": 1, "Xenobotanist": 1}}
+ "pool": {"Common Goal": 1, "Xenobotanist": 1}, "pack": {"Plains": 1, "Shuttle Ace": 1, "Xenobotanist": 1},
+ "history": [{"pack_number": 0, "pick_number": 0, "pack": {"Common Goal": 1, "Amok Time": 1}, "pick": "Common Goal"}]}
 ```
 
-`pool` and `pack` count copies by card name; the example leaves some cards out. Packs and picks count from 0, as in
-17lands' files. `rank` and `user_game_win_rate_bucket` can be null, and the win rate has this event's own games taken
-out. The match record and the card taken are not included.
+`pool` and `pack` count copies by card name; the example leaves out most cards and picks. Packs and
+picks count from 0, as in 17lands' files. `rank` and `user_game_win_rate_bucket` can be null, and the win rate has this
+event's own games taken out. The match record and the card taken at the scored pick are not included.
+
+`history` has every earlier pick of the draft in order, with the whole pack and the card taken, so a model can use the
+cards the drafter passed. Your model still answers only for the scored pick, in `pack`. 17lands' files are missing a few
+picks, so go by `pack_number` and `pick_number` rather than by position in the list; `pool` is always complete.
 
 `/in/cards.json` is a list with Scryfall's data for every card in the set's draft file, under the same names: cost,
 types, text, power, rarity and so on.
@@ -71,9 +76,10 @@ couldn't know. The check runs your image again on half the rows and compares the
 
 ## Training
 
-The kit scores one pick per draft, but the public files have every pick. `draftbench.protocol.from_wide` turns a row of
-17lands' draft file into the format above, so you can train on what the model will read. Run the skill columns through
-`draftbench.skill.debiased_skill` first: 17lands' own win rate bucket includes the games you are trying to predict.
+The kit scores one pick per draft, but the public files have every pick. `draftbench.protocol.from_wide` turns a draft's
+rows of 17lands' draft file, up to any pick, into the format above, so you can train on what the model
+will read. Run the skill columns through `draftbench.skill.debiased_skill` first: 17lands' own win rate bucket includes
+the games you are trying to predict.
 
 [`examples/pretrained/`](../examples/pretrained) rates cards only from what is printed on them, so it can draft a set
 nobody has played. Its weights come from the eight sets before TRK. On TRK it scores 1.6 for result and 16.3 for pick:

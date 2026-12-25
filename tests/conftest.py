@@ -1,4 +1,5 @@
 import datetime as dt
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -42,7 +43,7 @@ def sheet() -> Sheet:
 
 
 @pytest.fixture(scope="session")
-def data(tmp_path_factory) -> rows.DraftData:
+def draft_path(tmp_path_factory) -> Path:
     """600 drafts of random picks, in 17lands' column layout."""
     rng = np.random.default_rng(1)
     names = [n.split(" // ")[0] for n in CARDS] + ["Forest"]
@@ -70,7 +71,17 @@ def data(tmp_path_factory) -> rows.DraftData:
                 pool[card] += 1
     path = tmp_path_factory.mktemp("drafts") / "tst.parquet"
     pl.DataFrame(out).write_parquet(path)
-    return rows.load("TST", path)
+    return path
+
+
+@pytest.fixture(scope="session")
+def data(draft_path) -> rows.DraftData:
+    return rows.load("TST", draft_path)
+
+
+@pytest.fixture(scope="session")
+def history(data, draft_path) -> list[rows.EarlierPick]:
+    return rows.load_history("TST", data.rows, draft_path)
 
 
 @pytest.fixture(scope="session")

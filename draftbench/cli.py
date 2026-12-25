@@ -78,7 +78,7 @@ def test(args) -> None:
 def write_rows(args) -> None:
     folder = args.out or Path(f"{args.set}-in")
     _, scored = scored_rows(args.set, args.since)
-    protocol.write_input(args.set, scored, folder)
+    protocol.write_input(args.set, scored, rows.load_history(args.set, scored), folder)
     print(f"wrote {len(scored):,} rows and the set's cards to {folder}/")
 
 
@@ -88,7 +88,8 @@ def check_image(args) -> None:
         keep = np.zeros(len(scored), dtype=bool)
         keep[np.linspace(0, len(scored) - 1, args.rows).astype(int)] = True
         scored = scored.where(keep)
-    seconds = check(args.image, args.set, scored, args.out, print)
+    history = rows.load_history(args.set, scored)
+    seconds = check(args.image, args.set, scored, history, args.out, print)
     print(f"passed: {len(scored):,} rows in {seconds:.1f} s (limit {SECONDS_PER_1000} s per 1,000, plus startup)")
     if args.out:
         print(f"wrote {args.out}")

@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from draftbench.protocol import ANSWERS, Answers, read_answers, write_input
-from draftbench.rows import Rows
+from draftbench.rows import EarlierPick, Rows
 
 IN, OUT, MODEL = "/in", "/out", "/model"
 MODEL_MB = 50
@@ -62,9 +62,9 @@ def check_image(image: str) -> float:
     return size
 
 
-def run(image: str, set_code: str, rows: Rows, folder: Path) -> tuple[Answers, float]:
+def run(image: str, set_code: str, rows: Rows, history: list[EarlierPick], folder: Path) -> tuple[Answers, float]:
     """The image's answers to these rows, and the seconds it took."""
-    write_input(set_code, rows, folder / "in")
+    write_input(set_code, rows, history, folder / "in")
     (folder / "out").mkdir()
     name = f"draftbench-{uuid.uuid4().hex[:12]}"
     limit = STARTUP_SECONDS + SECONDS_PER_1000 * len(rows) / 1000
@@ -103,16 +103,23 @@ def same_answers(a: Answers, b: Answers, rows: Rows, mask: np.ndarray) -> bool:
     )
 
 
-def check(image: str, set_code: str, rows: Rows, keep: Path | None = None, log=lambda line: None) -> float:
+def check(
+    image: str,
+    set_code: str,
+    rows: Rows,
+    history: list[EarlierPick],
+    keep: Path | None = None,
+    log=lambda line: None,
+) -> float:
     """Raises if the image breaks a rule; otherwise the seconds it took on these rows."""
     log(f"{MODEL} is {check_image(image):.1f} MB (limit {MODEL_MB})")
     half = np.arange(len(rows)) % 2 == 0
     with tempfile.TemporaryDirectory(prefix="draftbench-") as tmp:
         for part in ("all", "half"):
             (Path(tmp) / part).mkdir()
-        answers, seconds = run(image, set_code, rows, Path(tmp) / "all")
+        answers, seconds = run(image, set_code, rows, history, Path(tmp) / "all")
         log(f"answered {len(rows):,} rows")
-        again, _ = run(image, set_code, rows.where(half), Path(tmp) / "half")
+        again, _ = run(image, set_code, rows.where(half), history, Path(tmp) / "half")
         if not same_answers(answers, again, rows, half):
             raise ValueError("answers changed when half the rows were left out; each row must be answered on its own")
         log("answers don't depend on the other rows")

@@ -1,7 +1,8 @@
 """What a pretrained model reads and writes: one JSON object per line, one line per draft.
 
-A row is the drafter, the pick's position, the pool and the pack, without the card taken. An answer has two numbers for
-every card in the pack: what taking it does to the win rate, and how likely it is to be taken.
+A row is the drafter, the scored pick's position, pool and pack, and every earlier pick with its pack. The card taken at
+the scored pick is left out. An answer has two numbers for every card in the pack: what taking it does to the win rate,
+and how likely it is to be taken.
 """
 
 import json
@@ -13,7 +14,7 @@ import numpy as np
 import polars as pl
 from scipy.special import logit
 
-from draftbench.rows import PACK_SLOTS, SKILL, Rows, draft_file
+from draftbench.rows import PACK_SLOTS, SKILL, EarlierPick, Rows, draft_file
 
 ROWS, CARDS, ANSWERS = "rows.jsonl", "cards.json", "answers.jsonl"
 WHO = ["draft_id", "draft_time", "rank", *SKILL]
@@ -38,28 +39,49 @@ CARD_COLUMNS = [
 ]
 
 
-def from_wide(row: dict) -> dict:
-    """A protocol row from a row of 17lands' draft file, for training on picks the kit doesn't score.
+def from_wide(picks: list[dict]) -> dict:
+    """A protocol row from one draft's rows of 17lands' draft file, up to and including the pick to answer. For training
+    on picks the kit doesn't score.
 
     Pass the win rate bucket through `skill.debiased_skill` first, as scored rows do.
     """
 
-    def counts(prefix: str) -> dict[str, int]:
+    def counts(row: dict, prefix: str) -> dict[str, int]:
         return {k.removeprefix(prefix): int(n) for k, n in row.items() if k.startswith(prefix) and n}
 
-    fields = {c: row[c] for c in (*WHO, "pack_number", "pick_number")}
-    return fields | {"draft_time": str(row["draft_time"]), "pool": counts("pool_"), "pack": counts("pack_card_")}
+    def position(row: dict) -> dict:
+        return {"pack_number": row["pack_number"], "pick_number": row["pick_number"]}
+
+    *earlier, last = sorted(picks, key=lambda r: (r["pack_number"], r["pick_number"]))
+    return {
+        **{c: last[c] for c in WHO},
+        "draft_time": str(last["draft_time"]),
+        **position(last),
+        "pool": counts(last, "pool_"),
+        "pack": counts(last, "pack_card_"),
+        "history": [position(r) | {"pack": counts(r, "pack_card_"), "pick": r["pick"]} for r in earlier],
+    }
 
 
-def protocol_rows(rows: Rows) -> Iterator[dict]:
+def protocol_rows(rows: Rows, history: list[EarlierPick]) -> Iterator[dict]:
+    def position(slot: int) -> dict:
+        return {"pack_number": int(slot) // PACK_SLOTS, "pick_number": int(slot) % PACK_SLOTS}
+
+    def pack(options: np.ndarray, copies: np.ndarray) -> dict[str, int]:
+        return {rows.cards[c]: int(n) for c, n in zip(options, copies) if n}
+
     for i, who in enumerate(rows.df.select(WHO).iter_rows(named=True)):
-        held = np.flatnonzero(rows.pool[i])
-        yield who | {
+        earlier = [(h, h.at[who["draft_id"]]) for h in history if h.slot < rows.slot[i] and who["draft_id"] in h.at]
+        yield {
+            **who,
             "draft_time": str(who["draft_time"]),
-            "pack_number": int(rows.slot[i]) // PACK_SLOTS,
-            "pick_number": int(rows.slot[i]) % PACK_SLOTS,
-            "pool": {rows.cards[c]: int(rows.pool[i, c]) for c in held},
-            "pack": {rows.cards[c]: int(n) for c, n in zip(rows.pack[i], rows.copies[i]) if n},
+            **position(rows.slot[i]),
+            "pool": {rows.cards[c]: int(rows.pool[i, c]) for c in np.flatnonzero(rows.pool[i])},
+            "pack": pack(rows.pack[i], rows.copies[i]),
+            "history": [
+                position(h.slot) | {"pack": pack(h.pack[j], h.copies[j]), "pick": rows.cards[h.taken[j]]}
+                for h, j in earlier
+            ],
         }
 
 
@@ -78,9 +100,9 @@ def card_table(set_code: str, names: list[str]) -> list[dict]:
     return cards.card_table(rows).select(CARD_COLUMNS).to_dicts()
 
 
-def write_input(set_code: str, rows: Rows, folder: Path) -> None:
+def write_input(set_code: str, rows: Rows, history: list[EarlierPick], folder: Path) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    write_lines(protocol_rows(rows), folder / ROWS)
+    write_lines(protocol_rows(rows, history), folder / ROWS)
     (folder / CARDS).write_text(json.dumps(card_table(set_code, rows.cards), ensure_ascii=False, indent=1) + "\n")
 
 

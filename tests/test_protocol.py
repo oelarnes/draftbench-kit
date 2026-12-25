@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 
 import numpy as np
 import polars as pl
@@ -14,7 +15,7 @@ from draftbench.score import score_answers
 def answers(rows, key="shift", win=0.0, pick=0.0) -> list[dict]:
     return [
         {"draft_id": r["draft_id"], key: dict.fromkeys(r["pack"], win), "pick": dict.fromkeys(r["pack"], pick)}
-        for r in protocol.protocol_rows(rows)
+        for r in protocol.protocol_rows(rows, [])
     ]
 
 
@@ -23,21 +24,34 @@ def read(tmp_path, rows, items, **kwargs):
     return protocol.read_answers(tmp_path / "answers.jsonl", rows, **kwargs)
 
 
-def test_rows_leave_out_the_record_and_the_pick(data):
-    rows = list(protocol.protocol_rows(data.rows))
+def test_rows_leave_out_the_record_and_the_scored_pick(data, history):
+    rows = list(protocol.protocol_rows(data.rows, history))
     assert len(rows) == len(data.rows)
     assert not {*RECORD, "pick", "pick_maindeck_rate"} & rows[0].keys()
-    for r in rows[:50]:
+    for r in rows:
         assert sum(r["pool"].values()) == 8 * r["pack_number"] + r["pick_number"]
         assert sum(r["pack"].values()) == 14 - r["pick_number"]
 
 
-def test_from_wide_matches_scored_rows(data):
-    r = next(protocol.protocol_rows(data.rows))
-    wide = {k: v for k, v in r.items() if k not in ("pool", "pack")} | {"pick": "Relic", "event_match_wins": 3}
-    wide |= {f"pool_{c}": r["pool"].get(c, 0) for c in data.rows.cards}
-    wide |= {f"pack_card_{c}": r["pack"].get(c, 0) for c in data.rows.cards}
-    assert protocol.from_wide(wide) == r
+def test_history_is_every_earlier_pick(data, history):
+    for r in protocol.protocol_rows(data.rows, history):
+        at = [(h["pack_number"], h["pick_number"]) for h in r["history"]]
+        packs = [(p, k) for p in range(2) for k in range(8)]
+        assert at == [x for x in packs if x < (r["pack_number"], r["pick_number"])]
+        assert Counter(h["pick"] for h in r["history"]) == r["pool"]
+        assert all(h["pick"] in h["pack"] and sum(h["pack"].values()) == 14 - h["pick_number"] for h in r["history"])
+
+
+def test_from_wide_matches_scored_rows(data, history, draft_path):
+    scored = {r["draft_id"]: r for r in protocol.protocol_rows(data.rows, history)}
+    wide = pl.read_parquet(draft_path).filter(pl.col("draft_id").is_in(list(scored)[:20]))
+    for (draft_id,), picks in wide.group_by("draft_id"):
+        r = scored[draft_id]
+        upto = [
+            p for p in picks.to_dicts() if (p["pack_number"], p["pick_number"]) <= (r["pack_number"], r["pick_number"])
+        ]
+        got = protocol.from_wide(upto)
+        assert got | {"user_game_win_rate_bucket": r["user_game_win_rate_bucket"]} == r
 
 
 def test_answers_line_up_with_rows(tmp_path, data):
@@ -77,7 +91,7 @@ def test_unknown_skill_and_rank_are_levels(data):
     df = r.df.with_columns(pl.lit(None, pl.String).alias("rank"), user_game_win_rate_bucket=pl.lit(None, pl.Float64))
     unknown = type(r)(df, r.cards, r.pool, r.pack, r.copies, r.taken)
     assert np.isfinite(baseline(unknown)).all()
-    assert '"rank": null' in json.dumps(next(protocol.protocol_rows(unknown)))
+    assert '"rank": null' in json.dumps(next(protocol.protocol_rows(unknown, [])))
 
 
 def _drop_card(a):
