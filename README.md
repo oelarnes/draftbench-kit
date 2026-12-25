@@ -44,10 +44,21 @@ dial = 2
 | `iwd` | improvement when drawn |
 | `deck` | how good the decks that play the card usually are |
 
-An optional `skill` from 0 to 10 sets how much the drafter's own record counts. 5 is the baseline's weight.
-
 `draftbench test` prints two scores. **Result** is how much better the model predicts match records than the drafter's
 skill alone, where 90 is par. **Pick** is how well it predicts the card taken, from 0 (every card alike) to 100.
+
+## Pretrained models
+
+You can also train any model you like and submit it as a Docker image. Entries aren't open yet, but the format is here
+so you can start. [Pretrained models](docs/pretrained.md) has the rules, and
+[`examples/pretrained/`](examples/pretrained) is a small working bot:
+
+```bash
+pdm run draftbench data TRK
+docker build --platform linux/amd64 -t my-bot examples/pretrained
+pdm run draftbench check my-bot --set TRK --rows 0 --out answers.jsonl    # run it under the rules
+pdm run draftbench test answers.jsonl --set TRK                           # score it
+```
 
 ## Your own chip
 

@@ -66,14 +66,16 @@ changes 25% of picks, averaged over six quality chips. That is about what a seco
 
 ## The baseline
 
-The zero line is the drafter's skill: 17lands' win rate bucket with this event's own games taken out, shrunk toward the
-set's average. Basic lands cost a small fixed amount. A recipe's `skill` setting stretches or shrinks the differences
-between drafters.
+The zero line is what the drafter's skill predicts. It starts from 17lands' win rate bucket with this event's own games
+taken out, shrunk toward the set's average. Then each rank, and each pair of games and win rate buckets, gets the
+adjustment that fits the scored drafts best. Every entry's predictions get the same adjustments, fitted to that entry, so
+knowing who is drafting gains nothing. What counts is how a model separates cards and pools among similar drafters.
+Basic lands cost a small fixed amount.
 
 ## Scores
 
 - **Result** is the log likelihood gained over the baseline, per draft. 90 is par: the gain of the best card values
-  anyone could have picked in hindsight, corrected for overfitting.
+  anyone could have picked in hindsight, with the same skill adjustments, corrected for overfitting.
 - **Pick** is the share of a uniform pick's uncertainty that the model removes.
 
 The published weights were fitted on the sets listed in the fit file, so scores on those sets are in-sample. Three

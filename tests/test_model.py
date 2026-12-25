@@ -1,10 +1,11 @@
 import numpy as np
 import pytest
 
-from draftbench.baseline import baseline
+from draftbench.baseline import pick_baseline, skill_start
 from draftbench.chips import CHIPS
 from draftbench.model import PICK_EQUITY, Model, Recipe, expected_equity, load_fit, load_recipe
-from draftbench.score import gain, score
+from draftbench.protocol import Answers
+from draftbench.score import par, score, score_answers
 
 
 def recipe(**dials) -> Recipe:
@@ -28,10 +29,23 @@ def test_dials_scale_and_add(data, cards):
 
 
 def test_empty_dials_are_the_baseline(data, cards):
-    m, base = Model(recipe(deq=0), cards), baseline(data.rows)
-    assert gain(data.rows, base, m.shift(data.rows, base)) == 0
-    s = score(m, data.rows)
-    assert s["result"] == s["pick"] == 0
+    s = score(Model(recipe(deq=0), cards), data.rows)
+    assert s["gain"] == s["pick"] == 0
+
+
+def test_a_recipe_scores_like_the_same_pretrained_model(data, cards):
+    """Both get their skill levels fitted, and a win rate level of their own is worth nothing."""
+    rows, m = data.rows, Model(recipe(deq=5, colors=2), cards)
+    shifts = m.totals(rows)
+    answers = Answers(shifts + 0.3, False, m.pick_logits(rows) + pick_baseline(rows))
+    assert score_answers(answers, rows) == pytest.approx(score(m, rows))
+
+
+def test_par_ignores_skill_levels(data):
+    rows = data.rows
+    start = skill_start(rows)
+    rank = (rows.df["rank"] == "mythic").to_numpy()
+    assert par(rows, start + 0.3 * rank) == pytest.approx(par(rows, start), rel=0.02)
 
 
 def test_tier_list_chip(data, cards):
@@ -48,7 +62,6 @@ def test_tier_list_chip(data, cards):
         '[[chip]]\nkind = "deq"\ndial = 11',
         '[[chip]]\nkind = "deq"\ndial = 2.5',
         '[[chip]]\nkind = "tier"\ndial = 5',
-        'skill = 11\n[[chip]]\nkind = "deq"\ndial = 5',
         '[[chip]]\nkind = "deq"\ndial = 5\n' * 4,
     ],
 )
