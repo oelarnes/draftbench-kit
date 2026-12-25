@@ -28,13 +28,12 @@ def expected_equity(slot: np.ndarray) -> np.ndarray:
 @dataclass
 class Recipe:
     chips: list[dict]  # kind, dial, and source for a tier list
-    skill: int = FULL_DIAL
     name: str = ""
 
 
 def load_recipe(path: Path) -> Recipe:
     d = tomllib.loads(Path(path).read_text())
-    chips, skill = d.get("chip", []), d.get("skill", FULL_DIAL)
+    chips = d.get("chip", [])
     if not 1 <= len(chips) <= MAX_CHIPS:
         raise ValueError(f"{path}: a recipe has 1 to {MAX_CHIPS} chips, found {len(chips)}")
     for c in chips:
@@ -45,9 +44,7 @@ def load_recipe(path: Path) -> Recipe:
             raise ValueError(f"{path}: dial must be an integer from -10 to 10, found {dial!r}")
         if kind == "tier" and not c.get("source"):
             raise ValueError(f"{path}: a tier list chip needs a source")
-    if type(skill) is not int or not 0 <= skill <= 10:
-        raise ValueError(f"{path}: skill must be an integer from 0 to 10, found {skill!r}")
-    return Recipe(chips, skill, d.get("name", Path(path).stem))
+    return Recipe(chips, d.get("name", Path(path).stem))
 
 
 @cache
@@ -93,9 +90,9 @@ class Model:
             return p["weight"] * (total - np.array([expected[s] for s in rows.slot])[:, None])
         return p["weight"] * on_curve(rows, total, p["zero"], p["per_point"])
 
-    def shift(self, rows: Rows, base: np.ndarray) -> np.ndarray:
-        """The change to each row's baseline logit, for the card taken and the recipe's skill dial."""
-        return rows.at_taken(self.totals(rows)) + (self.recipe.skill / FULL_DIAL - 1) * (base - base.mean())
+    def shift(self, rows: Rows) -> np.ndarray:
+        """The shift for the card taken."""
+        return rows.at_taken(self.totals(rows))
 
     def pick_logits(self, rows: Rows) -> np.ndarray:
         return self.fit["pick_scale"] * self.totals(rows)

@@ -47,7 +47,7 @@ Every card in the pack needs a value in both maps.
 ## How it is scored
 
 **Result** uses the value at the card taken to predict the match record. Before scoring, Draft Bench adds the overall
-level, and a level for each rank and each skill group, that fit your answers best. The baseline gets the same. So you
+level, and a level for each rank and each skill group, that fit your answers best. The baseline and recipes get the same. So you
 don't need to guess how much this set's drafters win, and there is nothing to gain from predicting it.
 
 **Pick** uses your logits as they are, so confidence counts. Basic lands need a low value of their own.

@@ -44,8 +44,6 @@ dial = 2
 | `iwd` | improvement when drawn |
 | `deck` | how good the decks that play the card usually are |
 
-An optional `skill` from 0 to 10 sets how much the drafter's own record counts. 5 is the baseline's weight.
-
 `draftbench test` prints two scores. **Result** is how much better the model predicts match records than the drafter's
 skill alone, where 90 is par. **Pick** is how well it predicts the card taken, from 0 (every card alike) to 100.
 

@@ -47,28 +47,40 @@ def skill_logit(rows: Rows, prior_wr: float, prior_games: float) -> np.ndarray:
     return logit((np.nan_to_num(r) * n + prior_wr * prior_games) / (n + prior_games))
 
 
-def skill_levels(rows: Rows, eta: np.ndarray) -> np.ndarray:
-    """eta plus the best adjustment on these rows overall, for each rank and for each pair of games and win rate buckets."""
-    codes = [
-        rows.df.select(pl.struct(columns).rank("dense")).to_series().to_numpy().astype(int) - 1
-        for columns in ([*SKILL], ["rank"])
-    ]
-    n = len(rows)
-    groups = [sparse.csr_matrix((np.ones(n), (np.arange(n), c))) for c in codes]
-    x = sparse.hstack([np.ones((n, 1)), *groups]).tocsr()
-    w, l = rows.record
-    ridge = np.full(x.shape[1], 1 / LEVEL_SD**2)
-    ridge[0] = 0
+def fit_effects(
+    x, wins: np.ndarray, losses: np.ndarray, offset: np.ndarray, precision: np.ndarray
+) -> tuple[np.ndarray, float]:
+    """The offset plus the best effects of x's columns, given each one's prior precision, and the effective number of
+    effects fitted. x can be sparse."""
     b = np.zeros(x.shape[1])
     for _ in range(50):
-        p = expit(eta + x @ b)
-        grad = x.T @ (w - (w + l) * p) - ridge * b
-        h = (x.T @ x.multiply(((w + l) * p * (1 - p))[:, None])).toarray() + np.diag(ridge)
-        step = np.linalg.solve(h, grad)
+        p = expit(offset + x @ b)
+        h = x.T @ (sparse.diags((wins + losses) * p * (1 - p)) @ x)
+        h = h.toarray() if sparse.issparse(h) else h
+        step = np.linalg.solve(h + np.diag(precision), x.T @ (wins - (wins + losses) * p) - precision * b)
         b += step
         if np.abs(step).max() < 1e-9:
             break
-    return eta + x @ b
+    return offset + x @ b, float(np.trace(np.linalg.solve(h + np.diag(precision), h)))
+
+
+def level_columns(rows: Rows) -> tuple[sparse.csr_matrix, np.ndarray]:
+    """Indicators for every row, each pair of games and win rate buckets, and each rank, with their prior precisions."""
+    n = len(rows)
+    groups = [
+        rows.df.select(pl.struct(columns).rank("dense")).to_series().to_numpy().astype(int) - 1
+        for columns in ([*SKILL], ["rank"])
+    ]
+    x = sparse.hstack([np.ones((n, 1)), *[sparse.csr_matrix((np.ones(n), (np.arange(n), g))) for g in groups]]).tocsr()
+    precision = np.full(x.shape[1], 1 / LEVEL_SD**2)
+    precision[0] = 0
+    return x, precision
+
+
+def skill_levels(rows: Rows, eta: np.ndarray) -> np.ndarray:
+    """eta plus the best adjustment on these rows overall, for each rank and for each pair of games and win rate buckets."""
+    x, precision = level_columns(rows)
+    return fit_effects(x, *rows.record, eta, precision)[0]
 
 
 def skill_start(rows: Rows) -> np.ndarray:
