@@ -3,7 +3,7 @@
 1. Each quality chip is fitted alone to match records: a weight, a zero (its value for a card worth no pick equity) and
    its units per point of pick equity.
 2. Each other chip is centered on its average at each scored pick, then sized so that adding it at dial 5 to a quality
-   chip at dial 5 changes TARGET_CHANGE of the picks.
+   chip at dial 5 changes TARGET_CHANGE of the picks, times any EMPHASIS.
 3. One pick scale turns every chip's shift into a pick logit.
 """
 
@@ -20,6 +20,8 @@ from draftbench.score import pick_score
 
 # What adding a second quality chip at its own fit changes, on average.
 TARGET_CHANGE = 0.25
+# Times that size, for chips meant to have a bigger say.
+EMPHASIS = {"arch": 2.5}
 SIZING_CHIPS = ["deq", "gih", "gp", "oh", "npr", "pe"]
 SAMPLE = 12000  # drafts per set for sizing and the pick scale
 # Logit per letter step, from published tier lists for the nine training sets.
@@ -95,7 +97,7 @@ def fit(sets: list[TrainingSet], name: str, log=lambda line: None) -> dict:
         samples.append((rows, z))
     for k, chip in CHIPS.items():
         if not chip.quality:
-            chips[k] = {"weight": size_chip(samples, k), "expected": expected_totals(sets, k)}
+            chips[k] = {"weight": EMPHASIS.get(k, 1) * size_chip(samples, k), "expected": expected_totals(sets, k)}
             log(f"{k}: {chips[k]['weight']:.4g}")
 
     def lost(scale: float) -> float:

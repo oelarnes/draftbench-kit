@@ -61,8 +61,9 @@ These adjust a quality chip instead of rating cards on their own.
 splits evenly among its colors.
 
 `expected` is the chip's average total at each scored pick, averaged over the training sets. The weight isn't fitted to
-results. It is set so that every one of these chips has the same say: adding it at dial 5 to a quality chip at dial 5
-changes 25% of picks, averaged over six quality chips. That is about what a second quality chip does at its own fit.
+results. It is set so that these chips have the same say: adding one at dial 5 to a quality chip at dial 5 changes 25% of
+picks, averaged over six quality chips. That is about what a second quality chip does at its own fit. `arch` is the
+exception: its weight is 2.5 times that size, so that following the pool's archetypes makes a visible difference.
 
 ## The baseline
 
