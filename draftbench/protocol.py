@@ -18,6 +18,8 @@ from draftbench.rows import PACK_SLOTS, SKILL, EarlierPick, Rows, draft_file
 
 ROWS, CARDS, ANSWERS = "rows.jsonl", "cards.json", "answers.jsonl"
 WHO = ["draft_id", "draft_time", "rank", *SKILL]
+# Far past any real answer, and small enough that scores stay finite.
+MAX_LOGIT = 100
 CARD_COLUMNS = [
     "name",
     "set_code",
@@ -125,8 +127,8 @@ def _numbers(answer: dict, key: str, pack: list[str], where: str) -> list[float]
     if not isinstance(values, dict) or set(values) != set(pack):
         raise ValueError(f"{where}: {key!r} needs one value for each card in the pack, and no others")
     out = [values[c] for c in pack]
-    if not all(type(v) in (int, float) and np.isfinite(v) for v in out):
-        raise ValueError(f"{where}: {key!r} has a value that isn't a finite number")
+    if not all(type(v) in (int, float) and -MAX_LOGIT <= v <= MAX_LOGIT for v in out):
+        raise ValueError(f"{where}: {key!r} has a value that isn't a number from -{MAX_LOGIT} to {MAX_LOGIT}")
     if key == "win_rate" and not all(0 < v < 1 for v in out):
         raise ValueError(f"{where}: a win rate must be between 0 and 1")
     return out

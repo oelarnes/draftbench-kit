@@ -1,7 +1,7 @@
 # Pretrained models
 
 A pretrained model is a Docker image that reads scored rows and writes answers. Train it however you like, on whatever
-data you like. Entries aren't open yet, and the limits below may still change.
+data you like. Entries aren't open yet.
 
 ## What it reads
 
@@ -37,7 +37,7 @@ types, text, power, rarity and so on.
  "pick": {"Plains": -4.0, "Shuttle Ace": 1.2, "Xenobotanist": 0.4}}
 ```
 
-Every card in the pack needs a value in both maps.
+Every card in the pack needs a value in both maps, and shifts and picks must be between -100 and 100.
 
 - **`shift`** is the change to the drafter's win rate if they take the card, on the logit scale. Send **`win_rate`**
   instead, from 0 to 1, if your model predicts that directly. Use the same one in every line.
@@ -65,7 +65,8 @@ removes that.
 |---|---|
 | platform | linux/amd64, on CPU |
 | `/model` | everything the model learned, up to 50 MB |
-| image | up to 2 GB, including `/model` |
+| image | up to 2 GB unpacked, including `/model` |
+| output | up to 2 GB and 1,000 files in `/out` |
 | time | 60 seconds, plus 10 seconds per 1,000 rows |
 | memory | 4 GB, with 2 CPUs |
 | network | none |

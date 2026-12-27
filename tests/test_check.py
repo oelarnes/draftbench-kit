@@ -56,11 +56,22 @@ def test_good_image(image, rows, history, tmp_path):
         ({"model": ""}, "no /model"),
         ({"model": "RUN mkdir /model && head -c 60000000 /dev/zero > /model/w"}, "limit is 50"),
         ({"setup": "socket.create_connection(('1.1.1.1', 53), 3)"}, "exited with code 1"),
+        ({"model": "COPY bot.py /model/bot.py\nRUN head -c 80000000 /dev/zero > /x"}, "over 80 MB unpacked"),
+        ({"setup": "[open(f'/out/{i}', 'w') for i in range(1001)]"}, "more than 1,000 files"),
+        ({"setup": "import time; print('x' * 81_000_000, flush=True); time.sleep(60)"}, "more than 80 MB"),
+        (
+            {
+                "setup": "import time; [open(f'/out/{i}', 'wb').write(bytes(30_000_000)) for i in range(3)]; time.sleep(60)"
+            },
+            "more than 80 MB",
+        ),
         ({"setup": "open('/x', 'w')"}, "exited with code 1"),
         ({"after": "os.remove('/out/answers.jsonl'); os.symlink('/in/rows.jsonl', '/out/answers.jsonl')"}, "wrote no"),
     ],
 )
-def test_broken_rules(image, rows, history, bot, message):
+def test_broken_rules(image, rows, history, monkeypatch, bot, message):
+    monkeypatch.setattr(check, "OUTPUT_MB", 80)
+    monkeypatch.setattr(check, "IMAGE_MB", 80 if "unpacked" in message else 2000)
     with pytest.raises(ValueError, match=message):
         check.check(image(**bot), "TST", rows, history)
 
