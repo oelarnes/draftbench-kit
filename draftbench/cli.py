@@ -89,7 +89,7 @@ def check_image(args) -> None:
         keep[np.linspace(0, len(scored) - 1, args.rows).astype(int)] = True
         scored = scored.where(keep)
     history = rows.load_history(args.set, scored)
-    seconds = check(args.image, args.set, scored, history, args.out, print)
+    seconds = check(args.image, args.set, scored, history, args.out, print, args.runtime)
     print(f"passed: {len(scored):,} rows in {seconds:.1f} s (limit {SECONDS_PER_1000} s per 1,000, plus startup)")
     if args.out:
         print(f"wrote {args.out}")
@@ -136,6 +136,7 @@ def main() -> None:
     c.add_argument("--since", type=dt.date.fromisoformat, help="first draft date (default: all drafts)")
     c.add_argument("--rows", type=int, default=500, help="how many drafts to run, 0 for all (default: 500)")
     c.add_argument("--out", type=Path, help="keep the answers in this .jsonl, for `draftbench test`")
+    c.add_argument("--runtime", help="a Docker runtime to sandbox it with, such as runsc")
     c.set_defaults(run=check_image)
     args = p.parse_args()
     try:

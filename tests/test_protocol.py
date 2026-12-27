@@ -98,8 +98,8 @@ def _drop_card(a):
     a["pick"].popitem()
 
 
-def _not_a_number(a):
-    a["pick"][next(iter(a["pick"]))] = "high"
+def _set_one(a, value):
+    a["pick"][next(iter(a["pick"]))] = value
 
 
 @pytest.mark.parametrize(
@@ -114,7 +114,10 @@ def _not_a_number(a):
         lambda items: items[0].update(shift=0.1),
         lambda items: items[0].update(win_rate=items[0].pop("shift")),
         lambda items: _drop_card(items[0]),
-        lambda items: _not_a_number(items[0]),
+        lambda items: _set_one(items[0], "high"),
+        lambda items: _set_one(items[0], float("nan")),
+        lambda items: _set_one(items[0], 1e300),
+        lambda items: _set_one(items[0], 10**400),
     ],
 )
 def test_bad_answers(tmp_path, data, spoil):
