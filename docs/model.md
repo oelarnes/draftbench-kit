@@ -32,6 +32,7 @@ A quality chip has two numbers that tie its units to that curve: `zero`, its val
     expected = zero · n + per_point · (sum of pick equity up to this pick)
 
 `weight`, `zero` and `per_point` are fitted together to match records, on all training sets at once.
+`pe` is the exception: its published weight is 60% of the fitted one, because it works best behind another quality chip.
 
 `tier` works the same way, in letter steps from F to A+. Each list gets its own `zero` and `per_point`, from the average
 grade of the cards taken at each pick, and every list has the same weight.
