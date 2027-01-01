@@ -5,6 +5,7 @@
 2. Each other chip is centered on its average at each scored pick, then sized so that adding it at dial 5 to a quality
    chip at dial 5 changes TARGET_CHANGE of the picks, times any EMPHASIS.
 3. One pick scale turns every chip's shift into a pick logit.
+4. The SUPPORT chips are turned down. Steps 2 and 3 use their fitted weights.
 """
 
 from dataclasses import dataclass
@@ -22,6 +23,8 @@ from draftbench.score import pick_score
 TARGET_CHANGE = 0.25
 # Times that size, for chips meant to have a bigger say.
 EMPHASIS = {"arch": 2.5}
+# A share of the fitted weight, for quality chips that work best behind another one.
+SUPPORT = {"pe": 0.6}
 SIZING_CHIPS = ["deq", "gih", "gp", "oh", "npr", "pe"]
 SAMPLE = 12000  # drafts per set for sizing and the pick scale
 # Logit per letter step, from published tier lists for the nine training sets.
@@ -105,6 +108,8 @@ def fit(sets: list[TrainingSet], name: str, log=lambda line: None) -> dict:
 
     pick_scale = float(minimize_scalar(lost, bounds=(1, 200), method="bounded").x)
     log(f"pick scale: {pick_scale:.4g}")
+    for k, share in SUPPORT.items():
+        chips[k]["weight"] *= share
     chips["tier"] = {"weight": TIER_WEIGHT}
     trained_on = {s.set_code: {"sheet": s.sheet_date, "drafts": len(s.rows)} for s in sets}
     return rounded({"name": name, "sets": trained_on, "pick_scale": pick_scale, "chips": chips})
